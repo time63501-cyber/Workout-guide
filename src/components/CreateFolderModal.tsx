@@ -56,23 +56,23 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
   return (
     <div
       id="create-folder-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 dark:bg-stone-950/80 p-4 backdrop-blur-sm"
     >
       <div
         id="create-folder-modal"
-        className="w-full max-w-md rounded-2xl bg-stone-900 border border-stone-800 text-stone-100 shadow-2xl overflow-hidden"
+        className="w-full max-w-md rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-800 bg-stone-900/90">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/90">
           <div className="flex items-center gap-2">
             <FolderPlus className="w-5 h-5 text-amber-500" />
-            <h2 className="text-base font-bold text-stone-100">
+            <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
               {initialFolder ? 'Edit Resource Folder' : 'New Resource Folder'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-800 transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -80,13 +80,13 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {errorMsg && (
-            <p className="text-xs text-rose-400 bg-rose-950/50 p-2.5 rounded-lg border border-rose-800">
+            <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 p-2.5 rounded-lg border border-rose-200 dark:border-rose-800">
               {errorMsg}
             </p>
           )}
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
               Folder Name
             </label>
             <input
@@ -95,12 +95,12 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
               placeholder="e.g. Eye Exercises, Stretching, Height Routines"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-800/90 border border-stone-700 text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/90 border border-stone-200 dark:border-stone-700 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
               Description (Optional)
             </label>
             <input
@@ -108,12 +108,12 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
               placeholder="e.g. Vision tracking drills &amp; screen strain reduction"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-800/90 border border-stone-700 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/90 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2 flex items-center gap-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2 flex items-center gap-1.5">
               <Palette className="w-3.5 h-3.5" />
               <span>Theme Color Tag</span>
             </label>
@@ -124,7 +124,7 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
                   type="button"
                   onClick={() => setColor(opt.id)}
                   className={`w-8 h-8 rounded-xl ${opt.bg} flex items-center justify-center transition-all ${
-                    color === opt.id ? 'ring-2 ring-stone-100 ring-offset-2 ring-offset-stone-900 scale-110' : 'opacity-70 hover:opacity-100'
+                    color === opt.id ? 'ring-2 ring-amber-500 dark:ring-stone-100 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 scale-110' : 'opacity-70 hover:opacity-100'
                   }`}
                   title={opt.label}
                 />
@@ -132,11 +132,11 @@ export const CreateFolderModal: React.FC<CreateFolderModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100 dark:border-stone-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-stone-400 hover:text-stone-200 hover:bg-stone-800"
+              className="px-4 py-2 rounded-xl text-xs font-medium text-stone-500 hover:text-stone-800 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-800 transition"
             >
               Cancel
             </button>

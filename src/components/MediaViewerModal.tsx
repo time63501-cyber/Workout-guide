@@ -194,11 +194,12 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
           {currentItem.type === 'video' ? (
             <div className="relative max-w-full max-h-full flex items-center justify-center">
               <video
+                key={currentItem.id}
                 ref={videoRef}
                 src={currentItem.mediaUrl}
                 controls
-                autoPlay
                 playsInline
+                preload="auto"
                 loop={isVideoLooping}
                 className="max-h-[75vh] max-w-full rounded-xl object-contain shadow-2xl bg-black"
               />

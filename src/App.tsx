@@ -197,7 +197,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col font-sans selection:bg-amber-500/30 selection:text-amber-200">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans selection:bg-amber-500/30 selection:text-amber-800 dark:selection:text-amber-200 transition-colors">
       {/* App Header with offline status, install prompt & navigation tabs */}
       <Header
         activeTab={activeTab}
@@ -323,7 +323,7 @@ export default function App() {
       )}
 
       {/* Offline Storage Status Footer */}
-      <footer className="mt-auto border-t border-stone-900 py-4 px-3 sm:px-6 text-center text-stone-500 text-xs">
+      <footer className="mt-auto border-t border-stone-200 dark:border-stone-900 py-4 px-3 sm:px-6 text-center text-stone-500 text-xs transition-colors">
         <p className="max-w-md mx-auto leading-relaxed">
           Workout Media Guide &amp; Resource Folders • 100% Offline IndexedDB Device Storage • No Cloud Accounts Required
         </p>

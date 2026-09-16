@@ -6,6 +6,8 @@ export interface WorkoutMediaItem {
   type: 'image' | 'video';
   /** Data URL or object URL representing the stored media */
   mediaUrl: string;
+  /** Raw Blob stored natively in IndexedDB for Android offline performance */
+  mediaBlob?: Blob;
   /** Which days of the week this workout media should be displayed */
   days: DayOfWeek[];
   category?: string;
@@ -39,6 +41,7 @@ export interface ResourceMediaItem {
   title: string;
   type: 'image' | 'video';
   mediaUrl: string;
+  mediaBlob?: Blob;
   notes?: string;
   createdAt: number;
   fileName?: string;

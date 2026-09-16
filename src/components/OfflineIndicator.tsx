@@ -13,7 +13,7 @@ export const OfflineIndicator: React.FC<{ storageUsedMb?: string }> = ({ storage
       {!isOnline ? (
         <div
           id="offline-status-badge"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse font-medium"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 animate-pulse font-medium"
           title="Running in 100% offline mode. All your workout media is stored locally on your device."
         >
           <WifiOff className="w-3.5 h-3.5" />
@@ -22,10 +22,10 @@ export const OfflineIndicator: React.FC<{ storageUsedMb?: string }> = ({ storage
       ) : (
         <div
           id="online-status-badge"
-          className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-800/80 text-stone-300 border border-stone-700/60 font-medium"
+          className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-200/80 text-stone-700 border border-stone-300/80 dark:bg-stone-800/80 dark:text-stone-300 dark:border-stone-700/60 font-medium"
           title="Online - Ready to upload or browse media. Offline caching enabled."
         >
-          <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+          <Wifi className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
           <span>Gym Ready</span>
         </div>
       )}
@@ -33,10 +33,10 @@ export const OfflineIndicator: React.FC<{ storageUsedMb?: string }> = ({ storage
       {storageUsedMb && (
         <span
           id="storage-usage-pill"
-          className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-stone-800/60 text-stone-400 border border-stone-700/40 text-[11px]"
+          className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-stone-100 text-stone-600 border border-stone-300/70 dark:bg-stone-800/60 dark:text-stone-400 dark:border-stone-700/40 text-[11px]"
           title="Local device storage used for workout images and videos"
         >
-          <HardDrive className="w-3 h-3 text-stone-400" />
+          <HardDrive className="w-3 h-3 text-stone-500 dark:text-stone-400" />
           <span>{storageUsedMb} MB Local</span>
         </span>
       )}

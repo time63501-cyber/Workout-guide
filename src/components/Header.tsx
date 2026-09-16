@@ -5,10 +5,13 @@ import {
   FolderArchive,
   Layers,
   Plus,
-  Timer
+  Timer,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { OfflineIndicator } from './OfflineIndicator';
+import { useTheme } from '../context/ThemeContext';
 
 export type ActiveTab = 'today' | 'schedule' | 'folders' | 'library';
 
@@ -27,10 +30,12 @@ export const Header: React.FC<HeaderProps> = ({
   storageUsedMb,
   onToggleTimer,
 }) => {
+  const { isDark, toggleTheme } = useTheme();
+
   return (
     <header
       id="app-header"
-      className="sticky top-0 z-30 w-full bg-stone-950/95 border-b border-stone-800/90 backdrop-blur-md"
+      className="sticky top-0 z-30 w-full bg-white/95 text-stone-900 border-b border-stone-200/90 dark:bg-stone-950/95 dark:text-stone-100 dark:border-stone-800/90 backdrop-blur-md transition-colors"
     >
       <div className="max-w-6xl mx-auto px-3 sm:px-6">
         {/* Top bar with branding, offline badge, install button */}
@@ -44,10 +49,10 @@ export const Header: React.FC<HeaderProps> = ({
               <Dumbbell className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-sm sm:text-base font-black tracking-tight text-stone-100 flex items-center gap-1.5">
+              <span className="text-sm sm:text-base font-black tracking-tight text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
                 Workout<span className="text-amber-500">Guide</span>
               </span>
-              <span className="text-[10px] text-stone-400 font-medium block leading-none">
+              <span className="text-[10px] text-stone-500 dark:text-stone-400 font-medium block leading-none">
                 Offline Gym Media
               </span>
             </div>
@@ -57,12 +62,24 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 sm:gap-3">
             <OfflineIndicator storageUsedMb={storageUsedMb} />
 
+            {/* Light / Dark Mode Toggle */}
+            <button
+              id="theme-toggle-btn"
+              type="button"
+              onClick={toggleTheme}
+              className="p-2 rounded-xl bg-stone-100 border border-stone-300/80 hover:border-stone-400 text-stone-700 hover:text-amber-600 dark:bg-stone-900 dark:border-stone-800 dark:hover:border-stone-700 dark:text-stone-300 dark:hover:text-amber-400 transition"
+              title={isDark ? 'Switch to Light Theme' : 'Switch to Dark Gym Theme'}
+              aria-label="Toggle Theme"
+            >
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-stone-600" />}
+            </button>
+
             {/* Rest Timer button */}
             <button
               id="header-timer-btn"
               type="button"
               onClick={onToggleTimer}
-              className="p-2 rounded-xl bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-300 hover:text-amber-400 transition"
+              className="p-2 rounded-xl bg-stone-100 border border-stone-300/80 hover:border-stone-400 text-stone-700 hover:text-amber-600 dark:bg-stone-900 dark:border-stone-800 dark:hover:border-stone-700 dark:text-stone-300 dark:hover:text-amber-400 transition"
               title="Rest Timer"
             >
               <Timer className="w-4 h-4" />
@@ -85,15 +102,15 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Tab Navigation Pill Bar */}
-        <div className="flex items-center gap-1 py-1.5 overflow-x-auto no-scrollbar border-t border-stone-900">
+        <div className="flex items-center gap-1 py-1.5 overflow-x-auto no-scrollbar border-t border-stone-200 dark:border-stone-900">
           <button
             id="tab-today-btn"
             type="button"
             onClick={() => onSelectTab('today')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
               activeTab === 'today'
-                ? 'bg-stone-800 text-amber-400 border border-stone-700/80 shadow-sm'
-                : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
+                ? 'bg-amber-500/15 text-amber-700 border border-amber-500/40 dark:bg-stone-800 dark:text-amber-400 dark:border-stone-700/80 shadow-sm'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-900'
             }`}
           >
             <Dumbbell className="w-3.5 h-3.5" />
@@ -106,8 +123,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onSelectTab('schedule')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
               activeTab === 'schedule'
-                ? 'bg-stone-800 text-amber-400 border border-stone-700/80 shadow-sm'
-                : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
+                ? 'bg-amber-500/15 text-amber-700 border border-amber-500/40 dark:bg-stone-800 dark:text-amber-400 dark:border-stone-700/80 shadow-sm'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-900'
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
@@ -120,8 +137,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onSelectTab('folders')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
               activeTab === 'folders'
-                ? 'bg-stone-800 text-amber-400 border border-stone-700/80 shadow-sm'
-                : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
+                ? 'bg-amber-500/15 text-amber-700 border border-amber-500/40 dark:bg-stone-800 dark:text-amber-400 dark:border-stone-700/80 shadow-sm'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-900'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -134,8 +151,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onSelectTab('library')}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition shrink-0 ${
               activeTab === 'library'
-                ? 'bg-stone-800 text-amber-400 border border-stone-700/80 shadow-sm'
-                : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900'
+                ? 'bg-amber-500/15 text-amber-700 border border-amber-500/40 dark:bg-stone-800 dark:text-amber-400 dark:border-stone-700/80 shadow-sm'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-900'
             }`}
           >
             <FolderArchive className="w-3.5 h-3.5" />

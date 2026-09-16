@@ -1,11 +1,12 @@
 import React, { useState, useRef } from 'react';
 import {
   X,
-  UploadCloud,
+  FolderOpen,
   Film,
   Image as ImageIcon,
   Check,
-  AlertCircle
+  AlertCircle,
+  RotateCcw
 } from 'lucide-react';
 import { WorkoutMediaItem, DayOfWeek, DAYS_OF_WEEK } from '../types';
 
@@ -25,6 +26,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [selectedDays, setSelectedDays] = useState<DayOfWeek[]>([initialDay]);
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
+  const [mediaBlob, setMediaBlob] = useState<Blob | null>(null);
   const [mediaDataUrl, setMediaDataUrl] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [fileSize, setFileSize] = useState<number>(0);
@@ -32,7 +34,10 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Explicit inputs for Android file selection
+  const fileExplorerInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const categories = [
     'Chest & Triceps',
@@ -63,46 +68,95 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
     setErrorMsg('');
     setIsProcessing(true);
 
-    const isVideo = file.type.startsWith('video/');
-    const isImage = file.type.startsWith('image/');
+    const ext = file.name.toLowerCase().split('.').pop() || '';
+    const isVideo =
+      file.type.startsWith('video/') ||
+      ['mp4', 'webm', 'mov', 'mkv', '3gp', 'avi', 'm4v', 'ogv'].includes(ext);
+    const isImage =
+      file.type.startsWith('image/') ||
+      ['png', 'jpg', 'jpeg', 'svg', 'webp', 'gif', 'bmp'].includes(ext);
 
     if (!isVideo && !isImage) {
-      setErrorMsg('Please select a valid image (PNG, JPG, SVG, WebP) or video (MP4, WebM) file.');
+      setErrorMsg('Please select an image (PNG, JPG, SVG) or workout video (MP4, WebM, MKV).');
       setIsProcessing(false);
       return;
     }
 
-    // Limit client file size if needed, e.g. 50MB for video
-    if (file.size > 50 * 1024 * 1024) {
-      setErrorMsg('File is larger than 50MB. Please choose a smaller media file for offline gym storage.');
+    // Up to 100MB video limit for local device storage
+    if (file.size > 100 * 1024 * 1024) {
+      setErrorMsg('File is larger than 100MB. Please choose a smaller video for fast offline playback.');
       setIsProcessing(false);
       return;
     }
 
-    setFileName(file.name);
-    setFileSize(file.size);
-    setMimeType(file.type);
-    setMediaType(isVideo ? 'video' : 'image');
+    try {
+      if (isImage) {
+        // For images: generate base64 data URL so it's 100% self-contained across app restarts
+        const cleanBlob = file.slice(0, file.size, file.type || 'image/jpeg');
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result as string;
+          setMediaDataUrl(dataUrl);
+          setMediaBlob(cleanBlob);
+          setMediaType('image');
+          setFileName(file.name);
+          setFileSize(file.size);
+          setMimeType(file.type || 'image/jpeg');
+          if (!title) {
+            const cleanName = file.name
+              .replace(/\.[^/.]+$/, '')
+              .replace(/[_-]/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+            setTitle(cleanName);
+          }
+          setIsProcessing(false);
+        };
+        reader.onerror = () => {
+          const objectUrl = URL.createObjectURL(cleanBlob);
+          setMediaDataUrl(objectUrl);
+          setMediaBlob(cleanBlob);
+          setMediaType('image');
+          setFileName(file.name);
+          setFileSize(file.size);
+          setMimeType(file.type || 'image/jpeg');
+          setIsProcessing(false);
+        };
+        reader.readAsDataURL(file);
+        return;
+      } else {
+        // For workout videos: create clean blob for IndexedDB storage
+        const cleanBlob = file.slice(0, file.size, file.type || 'video/mp4');
+        const objectUrl = URL.createObjectURL(cleanBlob);
+        setMediaBlob(cleanBlob);
+        setMediaDataUrl(objectUrl);
+        setMediaType('video');
+        setFileName(file.name);
+        setFileSize(file.size);
+        setMimeType(file.type || 'video/mp4');
 
-    if (!title) {
-      // Auto populate title from filename
-      const cleanName = file.name
-        .replace(/\.[^/.]+$/, '')
-        .replace(/[_-]/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-      setTitle(cleanName);
+        if (!title) {
+          const cleanName = file.name
+            .replace(/\.[^/.]+$/, '')
+            .replace(/[_-]/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+          setTitle(cleanName);
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('Could not read file from device storage.');
+    } finally {
+      setIsProcessing(false);
     }
+  };
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setMediaDataUrl(reader.result as string);
-      setIsProcessing(false);
-    };
-    reader.onerror = () => {
-      setErrorMsg('Failed to read file from your device.');
-      setIsProcessing(false);
-    };
-    reader.readAsDataURL(file);
+  const clearSelectedFile = () => {
+    setMediaBlob(null);
+    setMediaDataUrl('');
+    setFileName('');
+    setFileSize(0);
+    setMimeType('');
+    setErrorMsg('');
   };
 
   const toggleDay = (dayKey: DayOfWeek) => {
@@ -148,6 +202,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
         title: title.trim(),
         type: mediaType,
         mediaUrl: mediaDataUrl,
+        mediaBlob: mediaBlob || undefined,
         days: selectedDays,
         category,
         notes: notes.trim() || undefined,
@@ -161,7 +216,7 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
       onClose();
     } catch (err) {
       console.error(err);
-      setErrorMsg('Failed to save media to offline storage.');
+      setErrorMsg('Failed to save media to offline device storage.');
     } finally {
       setIsProcessing(false);
     }
@@ -170,26 +225,49 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
   return (
     <div
       id="upload-media-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 p-3 sm:p-5 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 dark:bg-stone-950/80 p-3 sm:p-5 backdrop-blur-sm overflow-y-auto"
     >
       <div
         id="upload-media-modal"
-        className="w-full max-w-xl rounded-2xl bg-stone-900 border border-stone-800 text-stone-100 shadow-2xl overflow-hidden my-auto"
+        className="w-full max-w-xl rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 shadow-2xl overflow-hidden my-auto transition-colors"
       >
+        {/* Hidden inputs to trigger Android File Explorer vs specific media */}
+        {/* Note: NO accept attribute forces Android to use System File Explorer / Files rather than Google Photos */}
+        <input
+          ref={fileExplorerInputRef}
+          type="file"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <input
+          ref={videoInputRef}
+          type="file"
+          accept=".mp4,.webm,.mkv,.mov,.3gp,.avi,.m4v,video/mp4,video/webm"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept=".png,.jpg,.jpeg,.svg,.webp,.gif,image/png,image/jpeg,image/svg+xml"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-800 bg-stone-900/90">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/90">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-stone-100">
+            <h2 className="text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100">
               Add Workout Media / Guide Chart
             </h2>
-            <p className="text-xs text-stone-400">
-              Upload your hand-drawn charts, diagrams, or exercise form videos.
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              Pick from Android File Explorer, Downloads, or device storage.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-200 dark:hover:bg-stone-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -198,119 +276,199 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {errorMsg && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 text-rose-300 text-xs">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* File Dropzone / Picker */}
+          {/* File Selection Section */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
-              Workout Media File (Image or Video)
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+              Choose Workout Media
             </label>
 
             {!mediaDataUrl ? (
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex flex-col items-center justify-center p-6 sm:p-8 rounded-xl border-2 border-dashed border-stone-700 hover:border-amber-500 bg-stone-800/30 hover:bg-stone-800/60 cursor-pointer transition text-center group"
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <div className="p-3 rounded-full bg-stone-800 group-hover:bg-amber-500/20 text-stone-400 group-hover:text-amber-400 transition mb-3">
-                  <UploadCloud className="w-7 h-7" />
-                </div>
-                <p className="text-sm font-medium text-stone-200">
-                  Tap to upload or drag &amp; drop file
-                </p>
-                <p className="text-xs text-stone-500 mt-1">
-                  Supports drawn images (PNG, JPG, SVG), diagrams, and workout videos (MP4)
-                </p>
-              </div>
-            ) : (
-              <div className="relative rounded-xl border border-stone-700 bg-stone-800/40 p-3 flex items-center justify-between">
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="w-16 h-16 rounded-lg bg-stone-900 border border-stone-700 flex items-center justify-center overflow-hidden shrink-0">
-                    {mediaType === 'video' ? (
-                      <Film className="w-6 h-6 text-amber-400" />
-                    ) : (
-                      <img
-                        src={mediaDataUrl}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                      />
-                    )}
+              <div className="space-y-2">
+                {/* Primary Button: Android System File Explorer */}
+                <button
+                  id="pick-file-explorer-btn"
+                  type="button"
+                  onClick={() => fileExplorerInputRef.current?.click()}
+                  className="w-full flex items-center justify-between p-3.5 rounded-xl border-2 border-amber-500/60 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/15 text-left transition group active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-lg bg-amber-500 text-stone-950 shadow-sm transition">
+                      <FolderOpen className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-stone-900 dark:text-stone-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                        Open System File Explorer / Files
+                      </p>
+                      <p className="text-xs text-stone-600 dark:text-stone-400">
+                        Browse Downloads, internal storage, SD Card (bypasses Google Photos)
+                      </p>
+                    </div>
                   </div>
-                  <div className="truncate">
-                    <p className="text-sm font-semibold text-stone-100 truncate">
-                      {fileName || 'Workout File'}
-                    </p>
-                    <p className="text-xs text-stone-400">
-                      {mediaType.toUpperCase()} • {(fileSize / 1024).toFixed(0)} KB
-                    </p>
-                    <span className="inline-block mt-0.5 text-[10px] text-emerald-400 font-medium">
-                      ✓ Ready for offline storage
-                    </span>
-                  </div>
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-stone-900/80 px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-500/30">
+                    Browse Files
+                  </span>
+                </button>
+
+                {/* Secondary 2-column pickers: Video or Image directly */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    id="pick-video-btn"
+                    type="button"
+                    onClick={() => videoInputRef.current?.click()}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 bg-stone-50 dark:bg-stone-800/40 hover:bg-stone-100 dark:hover:bg-stone-800/80 text-left transition active:scale-[0.99]"
+                  >
+                    <div className="p-2 rounded-lg bg-stone-200 dark:bg-stone-800 text-sky-600 dark:text-sky-400">
+                      <Film className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                        Workout Video File
+                      </p>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                        MP4, WebM, MKV
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    id="pick-image-btn"
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 bg-stone-50 dark:bg-stone-800/40 hover:bg-stone-100 dark:hover:bg-stone-800/80 text-left transition active:scale-[0.99]"
+                  >
+                    <div className="p-2 rounded-lg bg-stone-200 dark:bg-stone-800 text-emerald-600 dark:text-emerald-400">
+                      <ImageIcon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                        Drawing / Chart
+                      </p>
+                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                        PNG, JPG, SVG
+                      </p>
+                    </div>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMediaDataUrl('');
-                    setFileName('');
-                  }}
-                  className="text-xs text-stone-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-stone-800 transition"
+                {/* Drag and Drop Zone */}
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleDrop}
+                  className="p-3 rounded-xl border border-dashed border-stone-300 dark:border-stone-800 text-center text-stone-400 dark:text-stone-500 text-xs"
                 >
-                  Change
-                </button>
+                  Or drag and drop files here from your computer
+                </div>
+              </div>
+            ) : (
+              /* Selected File Preview Box */
+              <div className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/50 p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 overflow-hidden">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                      {mediaType.toUpperCase()}
+                    </span>
+                    <p className="text-xs font-semibold text-stone-900 dark:text-stone-200 truncate">
+                      {fileName}
+                    </p>
+                    <span className="text-xs text-stone-500 dark:text-stone-400 shrink-0">
+                      ({(fileSize / (1024 * 1024)).toFixed(1)} MB)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearSelectedFile}
+                    className="flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400 hover:text-rose-500 dark:hover:text-rose-300 transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Change</span>
+                  </button>
+                </div>
+
+                {/* Media Preview Player/Viewer */}
+                <div className="rounded-lg overflow-hidden bg-stone-950 flex items-center justify-center max-h-56">
+                  {mediaType === 'video' ? (
+                    <video
+                      src={mediaDataUrl}
+                      controls
+                      playsInline
+                      className="max-h-56 w-full object-contain"
+                    />
+                  ) : (
+                    <img
+                      src={mediaDataUrl}
+                      alt="Preview"
+                      className="max-h-56 w-auto object-contain"
+                    />
+                  )}
+                </div>
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                  ✓ Ready for 100% offline device storage (persisted in IndexedDB)
+                </p>
               </div>
             )}
           </div>
 
-          {/* Exercise Title */}
+          {/* Title input */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
-              Exercise / Chart Name
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+              Exercise / Guide Title *
             </label>
             <input
+              id="upload-title-input"
               type="text"
-              required
-              placeholder="e.g. Incline Dumbbell Press Diagram"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-800/90 border border-stone-700 text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition"
+              placeholder="e.g. Bench Press Form Cues, Deadlift Setup"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 focus:border-amber-500 focus:outline-none text-stone-900 dark:text-stone-100 text-sm placeholder-stone-400 dark:placeholder-stone-500"
+              required
             />
           </div>
 
-          {/* Target Days Selection */}
+          {/* Category Selection */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400">
-                Show On Which Days?
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+              Category / Muscle Group
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 focus:border-amber-500 focus:outline-none text-stone-900 dark:text-stone-100 text-sm"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Day of Week Assignment */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+                Scheduled Days * ({selectedDays.length} selected)
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={selectWeekdays}
-                  className="text-[11px] text-stone-400 hover:text-amber-400 transition"
+                  className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline transition font-semibold"
                 >
-                  Mon-Fri
+                  Weekdays
                 </button>
-                <span className="text-stone-600 text-xs">•</span>
+                <span className="text-stone-400 dark:text-stone-600 text-xs">•</span>
                 <button
                   type="button"
                   onClick={selectAllDays}
-                  className="text-[11px] text-stone-400 hover:text-amber-400 transition"
+                  className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline transition font-semibold"
                 >
-                  Every Day
+                  All Days
                 </button>
               </div>
             </div>
@@ -323,103 +481,50 @@ export const MediaUploadModal: React.FC<MediaUploadModalProps> = ({
                     key={day.key}
                     type="button"
                     onClick={() => toggleDay(day.key)}
-                    className={`py-2 px-1 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 ${
+                    className={`py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center ${
                       isSelected
-                        ? 'bg-amber-500 text-stone-950 shadow-sm'
-                        : 'bg-stone-800/80 hover:bg-stone-800 text-stone-400'
+                        ? 'bg-amber-500 text-stone-950 shadow-md shadow-amber-500/20'
+                        : 'bg-stone-100 dark:bg-stone-800/80 text-stone-600 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-200 border border-stone-200 dark:border-stone-700/60'
                     }`}
                   >
                     <span>{day.shortLabel}</span>
-                    {isSelected ? (
-                      <Check className="w-3 h-3 text-stone-950" />
-                    ) : (
-                      <span className="w-1.5 h-1.5 rounded-full bg-stone-700" />
-                    )}
+                    {isSelected && <Check className="w-3 h-3 stroke-[3] mt-0.5" />}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Category / Muscle Group */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
-                Target Muscle Group
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-700 text-xs text-stone-100 focus:outline-none focus:border-amber-500 transition"
-              >
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Media Type Indicator */}
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
-                Media Format
-              </label>
-              <div className="flex items-center gap-2 h-[38px]">
-                <div
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-medium border ${
-                    mediaType === 'image'
-                      ? 'border-amber-500/60 bg-amber-500/10 text-amber-300'
-                      : 'border-stone-700 bg-stone-800/40 text-stone-500'
-                  }`}
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>Drawing / Image</span>
-                </div>
-                <div
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-medium border ${
-                    mediaType === 'video'
-                      ? 'border-amber-500/60 bg-amber-500/10 text-amber-300'
-                      : 'border-stone-700 bg-stone-800/40 text-stone-500'
-                  }`}
-                >
-                  <Film className="w-3.5 h-3.5" />
-                  <span>Workout Video</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Form Cues & Notes */}
+          {/* Form Notes / Gym Cues */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
-              Form Cues &amp; Rep Notes (Optional)
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+              Form Cues &amp; Rep Targets (Optional)
             </label>
             <textarea
-              rows={2}
-              placeholder="e.g. 4 sets x 8 reps. Keep elbows at 45 degrees, squeeze at top for 1s."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-stone-800/90 border border-stone-700 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500 transition resize-none"
+              rows={2}
+              placeholder="e.g. 4 sets x 8 reps, retract scapula, keep wrists straight"
+              className="w-full px-3.5 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 focus:border-amber-500 focus:outline-none text-stone-900 dark:text-stone-100 text-xs placeholder-stone-400 dark:placeholder-stone-500"
             />
           </div>
 
-          {/* Submit Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-stone-800">
+          {/* Modal Actions */}
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-stone-100 dark:border-stone-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition"
+              className="px-4 py-2 rounded-xl text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 text-xs font-medium hover:bg-stone-100 dark:hover:bg-stone-800 transition"
             >
               Cancel
             </button>
             <button
-              id="save-media-submit-btn"
+              id="upload-submit-btn"
               type="submit"
-              disabled={isProcessing || !mediaDataUrl}
-              className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-stone-950 shadow-md shadow-amber-500/20 transition active:scale-95"
+              disabled={isProcessing || !mediaDataUrl || !title.trim()}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-amber-500/20"
             >
-              {isProcessing ? 'Saving to Device...' : 'Save to Schedule'}
+              {isProcessing ? 'Saving to Device...' : 'Save to Offline Workout'}
             </button>
           </div>
         </form>
