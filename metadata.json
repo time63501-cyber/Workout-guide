@@ -1,0 +1,6 @@
+{
+  "name": "Workout Media Guide",
+  "description": "A clean, minimalist offline workout guide and resource organizer that displays scheduled workout media by day of the week, plus custom folders for stretching, eye exercises, height routines, and other guides stored locally on your device.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

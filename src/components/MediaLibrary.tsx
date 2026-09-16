@@ -1,0 +1,380 @@
+import React, { useState, useRef } from 'react';
+import {
+  FolderArchive,
+  Download,
+  Upload,
+  RotateCcw,
+  Trash2,
+  Maximize2,
+  Film,
+  Image as ImageIcon,
+  Calendar,
+  AlertTriangle,
+  Plus
+} from 'lucide-react';
+import { WorkoutMediaItem, DayOfWeek, DAYS_OF_WEEK } from '../types';
+import {
+  exportBackupJson,
+  importBackupJson,
+  resetToSampleMedia
+} from '../services/storage';
+
+interface MediaLibraryProps {
+  mediaItems: WorkoutMediaItem[];
+  onOpenViewer: (itemIndex: number) => void;
+  onOpenUpload: () => void;
+  onRefreshData: () => Promise<void>;
+  onDelete: (id: string) => void;
+  onUpdateDays: (id: string, days: DayOfWeek[]) => void;
+}
+
+export const MediaLibrary: React.FC<MediaLibraryProps> = ({
+  mediaItems,
+  onOpenViewer,
+  onOpenUpload,
+  onRefreshData,
+  onDelete,
+  onUpdateDays,
+}) => {
+  const [filterType, setFilterType] = useState<'all' | 'image' | 'video'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const importFileRef = useRef<HTMLInputElement>(null);
+
+  // Derive unique categories
+  const categories = Array.from(
+    new Set(mediaItems.map((m) => m.category).filter(Boolean) as string[])
+  );
+
+  // Filter media
+  const filtered = mediaItems.filter((item) => {
+    if (filterType !== 'all' && item.type !== filterType) return false;
+    if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+    return true;
+  });
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const jsonStr = await exportBackupJson();
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `workout-media-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg({ type: 'success', text: 'Backup downloaded successfully.' });
+    } catch {
+      setMsg({ type: 'error', text: 'Failed to export backup.' });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        await importBackupJson(reader.result as string);
+        await onRefreshData();
+        setMsg({ type: 'success', text: 'Workout media backup restored successfully!' });
+      } catch (err: unknown) {
+        const error = err as Error;
+        setMsg({ type: 'error', text: error.message || 'Invalid backup file.' });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleResetDefaults = async () => {
+    await resetToSampleMedia();
+    await onRefreshData();
+    setConfirmReset(false);
+    setMsg({ type: 'success', text: 'Reset to standard guide diagrams.' });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-800">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-100 flex items-center gap-2">
+            <FolderArchive className="w-6 h-6 text-amber-500" />
+            Media Storage &amp; Library
+          </h2>
+          <p className="text-xs sm:text-sm text-stone-400 mt-1">
+            All your uploaded drawings, diagrams, and videos cached offline for gym workouts.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            id="library-add-media-btn"
+            type="button"
+            onClick={onOpenUpload}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold shadow-md shadow-amber-500/20 transition active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Upload Media</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={isExporting}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium border border-stone-700 transition"
+            title="Export full backup JSON with your media to transfer to other devices"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export</span>
+          </button>
+
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => importFileRef.current?.click()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium border border-stone-700 transition"
+            title="Restore from previously exported JSON backup"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import</span>
+          </button>
+        </div>
+      </div>
+
+      {msg && (
+        <div
+          className={`p-3 rounded-xl text-xs flex items-center justify-between ${
+            msg.type === 'success'
+              ? 'bg-emerald-950/60 border border-emerald-800 text-emerald-300'
+              : 'bg-rose-950/60 border border-rose-800 text-rose-300'
+          }`}
+        >
+          <span>{msg.text}</span>
+          <button
+            type="button"
+            onClick={() => setMsg(null)}
+            className="text-stone-400 hover:text-stone-200"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Filters Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-stone-900/60 border border-stone-800">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFilterType('all')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+              filterType === 'all'
+                ? 'bg-amber-500 text-stone-950'
+                : 'bg-stone-800/80 text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            All ({mediaItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterType('image')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+              filterType === 'image'
+                ? 'bg-amber-500 text-stone-950'
+                : 'bg-stone-800/80 text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            <span>Drawings / Charts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterType('video')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+              filterType === 'video'
+                ? 'bg-amber-500 text-stone-950'
+                : 'bg-stone-800/80 text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Film className="w-3.5 h-3.5" />
+            <span>Videos</span>
+          </button>
+        </div>
+
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-stone-500">Filter Category:</span>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="px-2.5 py-1 rounded-xl bg-stone-800 border border-stone-700 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+            >
+              <option value="all">All Muscle Groups</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Grid of All Media */}
+      {filtered.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl bg-stone-900/40 border border-dashed border-stone-800 text-stone-400">
+          <p className="text-sm">No workout media matched your filter.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((item) => {
+            const originalIndex = mediaItems.findIndex((m) => m.id === item.id);
+
+            return (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-stone-900/80 border border-stone-800 hover:border-stone-700 overflow-hidden shadow-md flex flex-col justify-between group"
+              >
+                {/* Media Thumbnail */}
+                <div
+                  onClick={() => onOpenViewer(originalIndex)}
+                  className="relative aspect-video w-full bg-stone-950 cursor-pointer overflow-hidden flex items-center justify-center select-none"
+                >
+                  {item.type === 'video' ? (
+                    <div className="w-full h-full relative flex items-center justify-center">
+                      <video
+                        src={item.mediaUrl}
+                        preload="metadata"
+                        className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition"
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-amber-500 text-stone-950 flex items-center justify-center shadow-lg">
+                          <Film className="w-5 h-5" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="w-full h-full p-2 flex items-center justify-center">
+                      <img
+                        src={item.mediaUrl}
+                        alt={item.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain group-hover:scale-105 transition duration-200"
+                      />
+                    </div>
+                  )}
+
+                  <div className="absolute top-2 left-2 flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-stone-900/80 text-amber-400 border border-stone-800 backdrop-blur-sm">
+                      {item.category || 'General'}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition">
+                    <span className="p-1.5 rounded-lg bg-stone-900/90 text-stone-200 border border-stone-700 inline-flex">
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </div>
+
+                {/* Content Details */}
+                <div className="p-3.5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h4
+                      onClick={() => onOpenViewer(originalIndex)}
+                      className="text-sm font-bold text-stone-100 hover:text-amber-400 cursor-pointer transition truncate"
+                    >
+                      {item.title}
+                    </h4>
+
+                    {item.notes && (
+                      <p className="text-xs text-stone-400 mt-1 line-clamp-2">
+                        {item.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Days Active */}
+                  <div className="mt-3 pt-3 border-t border-stone-800/80 flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-stone-500" />
+                      <div className="flex items-center gap-0.5">
+                        {DAYS_OF_WEEK.map((d) => (
+                          <span
+                            key={d.key}
+                            className={`text-[9px] px-1 py-0.2 rounded font-bold uppercase ${
+                              item.days.includes(d.key)
+                                ? 'bg-amber-500 text-stone-950'
+                                : 'text-stone-600'
+                            }`}
+                          >
+                            {d.shortLabel}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onDelete(item.id)}
+                      className="p-1.5 rounded-lg text-stone-500 hover:text-rose-400 hover:bg-stone-800 transition"
+                      title="Delete from device storage"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Advanced Reset / Defaults */}
+      <div className="pt-6 border-t border-stone-800/80 flex items-center justify-between text-xs text-stone-500">
+        <span>Offline IndexedDB Storage Engine</span>
+        {!confirmReset ? (
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="hover:text-amber-400 text-stone-500 transition flex items-center gap-1"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset to Starter Guides</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="text-rose-400 font-medium">Restore default guide diagrams?</span>
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="px-2 py-1 rounded bg-stone-800 text-stone-300"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="128" fill="#1c1917" />
+  <!-- Minimalist stylized workout guide symbol: dumbbell plate / calendar chart grid -->
+  <g transform="translate(96, 96)">
+    <!-- Dumbbell Bar -->
+    <rect x="70" y="152" width="180" height="16" rx="8" fill="#f5f5f4" />
+    
+    <!-- Left Outer Weight Plate -->
+    <rect x="30" y="100" width="20" height="120" rx="10" fill="#f5f5f4" />
+    <rect x="54" y="120" width="16" height="80" rx="8" fill="#e7e5e4" />
+    
+    <!-- Right Outer Weight Plate -->
+    <rect x="270" y="100" width="20" height="120" rx="10" fill="#f5f5f4" />
+    <rect x="250" y="120" width="16" height="80" rx="8" fill="#e7e5e4" />
+    
+    <!-- Center Knurling / schedule symbol -->
+    <rect x="135" y="146" width="50" height="28" rx="6" fill="#fbbf24" />
+    
+    <!-- Minimalist Daily Dots representing Weekly Schedule -->
+    <circle cx="50" cy="270" r="10" fill="#fbbf24" />
+    <circle cx="90" cy="270" r="10" fill="#fbbf24" />
+    <circle cx="130" cy="270" r="10" fill="#fbbf24" />
+    <circle cx="170" cy="270" r="10" fill="#fbbf24" />
+    <circle cx="210" cy="270" r="10" fill="#fbbf24" />
+    <circle cx="250" cy="270" r="10" fill="#78716c" />
+    <circle cx="290" cy="270" r="10" fill="#78716c" />
+    
+    <!-- Minimalist guide chart line -->
+    <path d="M 50 60 L 120 40 L 200 70 L 270 30" fill="none" stroke="#fbbf24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="270" cy="30" r="7" fill="#fbbf24" />
+  </g>
+</svg>
