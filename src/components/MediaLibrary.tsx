@@ -12,12 +12,13 @@ import {
   AlertTriangle,
   Plus,
   Search,
-  X
+  X,
+  Smartphone
 } from 'lucide-react';
 import { WorkoutMediaItem, DayOfWeek, DAYS_OF_WEEK } from '../types';
 import {
-  exportBackupJson,
-  importBackupJson,
+  exportBackupZip,
+  importBackupZipOrFile,
   resetToSampleMedia
 } from '../services/storage';
 import { EditableNotes } from './EditableNotes';
@@ -30,6 +31,7 @@ interface MediaLibraryProps {
   onDelete: (id: string) => void;
   onUpdateDays: (id: string, days: DayOfWeek[]) => void;
   onUpdateNotes?: (id: string, notes: string) => Promise<void>;
+  onOpenBackupModal?: () => void;
 }
 
 export const MediaLibrary: React.FC<MediaLibraryProps> = ({
@@ -40,6 +42,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({
   onDelete,
   onUpdateDays,
   onUpdateNotes,
+  onOpenBackupModal,
 }) => {
   const [filterType, setFilterType] = useState<'all' | 'image' | 'video'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -73,17 +76,20 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({
   const handleExport = async () => {
     setIsExporting(true);
     try {
-      const jsonStr = await exportBackupJson();
-      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const { blob, filename, stats } = await exportBackupZip();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `workout-media-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      setMsg({ type: 'success', text: 'Backup downloaded successfully.' });
-    } catch {
-      setMsg({ type: 'error', text: 'Failed to export backup.' });
+      setMsg({
+        type: 'success',
+        text: `All-in-one ZIP vault (${filename}) downloaded! (${stats.workouts} exercises, ${stats.folders} folders, ${stats.notes} notes, and ${stats.completionsDays} streak days)`,
+      });
+    } catch (err: unknown) {
+      const error = err as Error;
+      setMsg({ type: 'error', text: `Failed to export backup: ${error.message || 'Unknown error'}` });
     } finally {
       setIsExporting(false);
     }
@@ -93,18 +99,19 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        await importBackupJson(reader.result as string);
-        await onRefreshData();
-        setMsg({ type: 'success', text: 'Workout media backup restored successfully!' });
-      } catch (err: unknown) {
-        const error = err as Error;
-        setMsg({ type: 'error', text: error.message || 'Invalid backup file.' });
-      }
-    };
-    reader.readAsText(file);
+    try {
+      const res = await importBackupZipOrFile(file);
+      await onRefreshData();
+      setMsg({
+        type: 'success',
+        text: `Backup restored: ${res.workoutMedia.length} exercises, ${res.folders.length} folders, ${res.markdownNotes.length} notes, and ${res.completionsDays} streak days!`,
+      });
+    } catch (err: unknown) {
+      const error = err as Error;
+      setMsg({ type: 'error', text: error.message || 'Invalid backup file.' });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleResetDefaults = async () => {
@@ -139,21 +146,33 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({
             <span>Upload Media</span>
           </button>
 
+          {onOpenBackupModal && (
+            <button
+              type="button"
+              onClick={onOpenBackupModal}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 border border-amber-500/40 text-xs font-bold transition"
+              title="Full phone-to-phone data & media migration"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Phone Transfer</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleExport}
             disabled={isExporting}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-300 text-xs font-medium border border-stone-300 dark:border-stone-700 transition"
-            title="Export full backup JSON with your media to transfer to other devices"
+            title="Export all-in-one .zip vault (exercises, media, notes & streaks)"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export</span>
+            <span>Export (.zip)</span>
           </button>
 
           <input
             ref={importFileRef}
             type="file"
-            accept=".json"
+            accept=".zip,.workoutbackup,.json,.rar,application/zip,application/x-zip-compressed"
             onChange={handleImportFile}
             className="hidden"
           />
@@ -161,7 +180,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({
             type="button"
             onClick={() => importFileRef.current?.click()}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-300 text-xs font-medium border border-stone-300 dark:border-stone-700 transition"
-            title="Restore from previously exported JSON backup"
+            title="Restore from .zip archive or backup file"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Import</span>

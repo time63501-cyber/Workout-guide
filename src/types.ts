@@ -50,6 +50,37 @@ export interface ResourceMediaItem {
   isSample?: boolean;
 }
 
+export interface MarkdownNote {
+  id: string;
+  title: string;
+  content: string; // Markdown text
+  category?: string;
+  tags?: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DailyCompletionRecord {
+  date: string; // YYYY-MM-DD
+  completedItemIds: string[];
+  updatedAt: number;
+}
+
+export interface CompleteBackupData {
+  version: number;
+  app: string;
+  exportedAt: string;
+  totalWorkouts: number;
+  totalFolders: number;
+  totalResources: number;
+  totalNotes: number;
+  workoutMedia: WorkoutMediaItem[];
+  folders: ResourceFolder[];
+  resourceMedia: ResourceMediaItem[];
+  markdownNotes?: MarkdownNote[];
+  completions?: Record<string, string[]>;
+}
+
 export const DAYS_OF_WEEK: DayInfo[] = [
   { key: 'monday', shortLabel: 'Mon', fullLabel: 'Monday', dayIndex: 1 },
   { key: 'tuesday', shortLabel: 'Tue', fullLabel: 'Tuesday', dayIndex: 2 },
